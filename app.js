@@ -93,14 +93,14 @@ const G = {
 const prog = (vs, fs) => {
   const p = gl.createProgram();
   [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, 'precision highp float;out vec4 o;' + fs]].forEach(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, '#version 300 es\n' + s); gl.compileShader(h); gl.attachShader(p, h); });
-  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) root.classList.add('flat'); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
   const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a] = gl.getUniformLocation(p, a); }
   return { p, u };
 };
 const TONE = `vec3 tone(vec3 c){float p=max(c.r,max(c.g,c.b));if(p>.76){float n=1.-.0576/(p-.52);c*=n/p;c=mix(c,vec3(n),1.-1./(.15*(p-n)+1.));}return pow(max(c,0.),vec3(.4545));}`;
 const VS = `layout(location=0)in vec3 P;layout(location=1)in vec3 N;layout(location=2)in vec3 C;uniform mat4 m,v;out vec3 w,n,c,q;void main(){vec4 a=m*vec4(P,1.);w=a.xyz;mat3 k=mat3(m);n=mat3(cross(k[1],k[2]),cross(k[2],k[0]),cross(k[0],k[1]))*N;c=C;q=P*vec3(length(k[0]),length(k[1]),length(k[2]));gl_Position=v*a;}`;
 // ref: 1 while drawing the mirror image in the polished floor
-const FLOOR = `uniform float fl,ref;float mir(float y){if(y<fl)discard;return ref>.5?.30*exp(-(y-fl)*.85):1.;}`;
+const FLOOR = `uniform float fl,ref;float mir(float y){if(y<fl)discard;return ref>.1?.30*ref*exp(-(y-fl)*.85):1.;}`;
 const std = prog(VS, TONE + FLOOR + `in vec3 w,n,c,q;uniform vec3 col,eye,lp;uniform float rough,metal,key,li,kind,seed;
 vec3 env(vec3 d,float r){vec3 e=mix(vec3(.004),vec3(.030,.031,.036),smoothstep(-.6,.9,d.y));float s=mix(.012,.5,r);
  e+=key*vec3(.92,.96,1.)*smoothstep(.14+s,.10,abs(d.x+.62))*smoothstep(-.35,.1,d.y)*smoothstep(.95,.6,d.y)*mix(1.5,.16,r);
@@ -113,7 +113,8 @@ void main(){float f=mir(w.y);vec3 N=normalize(n),V=normalize(eye-w);if(kind<2.5&
  vec3 d=b*vec3(.028,.029,.034)*(N.y*.5+.8)+b*key*vec3(.9,.95,1.)*max(dot(N,normalize(vec3(-.6,.7,.4))),0.)*.10+b*li*Lw*nl/(.3+r2)*2.4;
  vec3 F=mix(vec3(.04),b,metal);F+=(max(vec3(1.-rough),F)-F)*pow(1.-nv,5.);
  vec3 H=normalize(normalize(l)+V);float sp=pow(max(dot(N,H),0.),mix(260.,14.,rough))*mix(5.,.35,rough);
- vec3 a=d*(1.-metal)+env(reflect(-V,N),rough)*F+Lw*li*sp*F/(.3+r2)*3.;
+ float sh=1.;if(kind>.5&&kind<1.5){float g=sin(q.y*95.+sin(q.x*1.7+seed*7.)*3.5+seed*20.)*.5+.5;sh=.10+.16*g;d+=b*key*vec3(1.,.90,.80)*(max(dot(N,normalize(vec3(-.35,.45,.8))),0.)*.34+max(dot(N,normalize(vec3(.9,.25,.2))),0.)*.20)*smoothstep(-2.6,1.6,w.y+w.x*-.25);}
+ vec3 a=d*(1.-metal)+env(reflect(-V,N),rough)*F*sh+Lw*li*sp*F/(.3+r2)*3.;
  if(kind>1.5){float e=pow(1.-nv,2.6);a=env(reflect(-V,N),.03)*(.10+1.1*e)+vec3(1.,.50,.16)*li*(.018+.30*e*e);o=vec4(tone(a)*f,(.05+.34*e)*f);return;}
  o=vec4(tone(a)*f,1.);}`);
 const scr = prog(`layout(location=0)in vec3 P;uniform mat4 m,v;out vec2 u;out float y;void main(){u=P.xy*.5+.5;vec4 a=m*vec4(P,1.);y=a.y;gl_Position=v*a;}`,
@@ -183,7 +184,7 @@ const use = p => { if (cur !== p) { cur = p; gl.useProgram(p.p); if (p.u.v) gl.u
 const go = g => { gl.bindVertexArray(g.v); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0); };
 const put = (g, m, col, rough = .4, metal = 0, kind = 0, seed = 0) => { const u = use(std); gl.uniformMatrix4fv(u.m, false, m); gl.uniform3fv(u.col, col); gl.uniform1f(u.rough, rough); gl.uniform1f(u.metal, metal); gl.uniform1f(u.kind, kind); gl.uniform1f(u.seed, seed); gl.vertexAttrib3f(2, 1, 1, 1); go(g); };
 const solid = () => { if (ref) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); };
-const WOOD = lin('#5a3a24'), BODY = lin('#3a3b40'), BRASS = lin('#d8a860'), STONE = lin('#2b2b2f'), ONE = [1, 1, 1];
+const WOOD = lin('#8a5836'), BODY = lin('#3a3b40'), BRASS = lin('#d8a860'), STONE = lin('#2b2b2f'), ONE = [1, 1, 1];
 const screen = (m, w, h, r, a, b, k, on, now) => { const A = tex(a), B = b ? tex(b) : A, u = use(scr); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, ref ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.uniformMatrix4fv(u.m, false, mul(m, M(0, 0, .064, 0, 0, 0, w / 2, h / 2, 1))); gl.uniform2f(u.s, w, h); gl.uniform1f(u.r, r); gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1f(u.k, B.at ? k : 0); gl.uniform1f(u.on, A.at ? on * cl((now - A.at) / 500) : 0); gl.uniform1f(u.sh, .7 + ex * .5); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); go(quad); solid(); };
 
 const B = { x: 0, y: 0, z: 0, s: 1, vx: 0, rz: 0 }, ring = [0, 0]; let first = true, stepOn = -1, glowNow = 1;
@@ -191,7 +192,7 @@ const pose = (x, y, z, s, li) => ({ x, y, z, s, li });
 const mix = (a, b, k) => ({ x: lp(a.x, b.x, k), y: lp(a.y, b.y, k) + Math.sin(k * PI) * .55, z: lp(a.z, b.z, k), s: lp(a.s, b.s, k), li: lp(a.li, b.li, k) });
 
 const frame = now => {
-  const dt = Math.min(.05, (now - last) / 1000), t = now / 1000, y = scrollY; last = now;
+  const dt = cl((now - last) / 1000, 0, .05), t = now / 1000, y = scrollY; last = now;
   ex += (mx - ex) * (1 - Math.exp(-dt * 4)); ey += (my - ey) * (1 - Math.exp(-dt * 4));
   open = cl(open + (wantOpen ? dt / 1.1 : -dt / .7));
   const hs = (y - S.top.t) / vh, burst = Math.max(ss(.1, .9, hs), 1 - (1 - open) ** 2);
@@ -248,7 +249,7 @@ const frame = now => {
     if (!ref) { gl.blendFunc(gl.ONE, gl.ONE); u = use(glow); const c = [bx, by + .19 * B.s, bz + .1]; gl.uniform4f(u.c, ...c, B.s * 1.05); gl.uniform3f(u.a, li * .95, li * .52, li * .2); go(quad); gl.uniform4f(u.c, ...c, B.s * 3.4); gl.uniform3f(u.a, li * .24, li * .125, li * .05); go(quad); }
     gl.depthMask(true); solid();
   };
-  ref = 1; VP = mul(vp, mirror); cur = null; scene(); gl.clear(gl.DEPTH_BUFFER_BIT);
+  ref = wide ? 1 : .45; VP = mul(vp, mirror); cur = null; scene(); gl.clear(gl.DEPTH_BUFFER_BIT);
   ref = 0; VP = vp; cur = null; scene();
   first = false;
 };
