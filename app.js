@@ -151,7 +151,7 @@ for (let i = 0; i < 4; i++) { slat(Cq + .08, .42, 0, Cq + .02, -.78 + i * .52, P
 const projects = [
   { id: 'p1', side: -1, phones: ['s-ak1.webp', 's-ak3.webp'] },
   { id: 'p2', side: 1, phones: ['s-m0.webp', 's-m23.webp'] },
-  { id: 'p3', side: -1, web: ['s-bar.webp'] },
+  { id: 'p3', side: -1, web: ['s-bar2.webp'] },
   { id: 'p4', side: 1, web: ['s-dy0.webp', 's-dy1.webp'] },
 ];
 
