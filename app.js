@@ -239,10 +239,11 @@ const bulb = () => { const sc = 1.9, y0 = 1.75, turn = (r, y) => { const g = rr(
 const SH = {
   bulb, word: null,
   tools: () => pick([5, () => { const p = rect(3.3, 2.3), t = rr(); return [t < .7 ? [p[0] - .55, p[1] + 1.75, -.3] : [rr() * 3.3 - 2.2, 2.62, -.3], IV, 1.05]; }], [3, () => { const r = Math.floor(rr() * 5); return [[rr() * [2.6, 1.9, 2.3, 1.4, 2.1][r] - 2.0, 2.3 - r * .3, -.3], CO, .8]; }], [3.6, () => { const p = rect(1.18, 2.42); return [[p[0] + 1.75, p[1] + 1.23, .55], GO, 1.15]; }], [2.4, () => { const r = Math.floor(rr() * 4); return [[rr() * .86 + 1.32, 2.0 - r * .47 + rr() * .24, .55], r % 2 ? IV : GO, .85]; }], [1, () => [orb([1.75, .22, .55], .07), GO, 1.2]]),
-  // عكاز: a broker stands between the patient and the doctor and keeps what passes
+  // عكاز: a toll gate stands between the patient and the doctor and keeps what passes
   ak1: () => pick([2.6, patient(-2.15, 1)], [2.6, doctor(2.15, -1)],
-    [4.6, () => [pick([12, man(0, -.25, 2.75, 1, { coat: 1, step: .02, h1: [.06, .60, .46], h2: [.06, .60, -.46], y: .92 })], [1.6, () => disc([.04, 2.66, -.25], .1, .5, .03)], [1.6, () => cap([.04, 2.66, -.25], [.04, 2.98, -.25], .25, .22)]), EM, 1.05]],
-    [1.1, ray([-1.75, .95, .1], [0, 1.55, .1], GO, 1.6)], [.25, ray([.2, 1.4, .1], [1.8, 1.0, .1], GO, 1.3)], [.7, () => { const k = Math.floor(rr() * 9); return [disc([.0, 1.25 + k * .035, .22], .0, .2, .01), GO, 1.1]; }]),
+    [3.2, () => { const f = rr(), u = rr() - .5, v = rr() - .5, y = .95 + v * 1.7; return [f < .42 ? [u * 1.05, y, .42] : f < .6 ? [u * 1.05, y, -.42] : [f < .8 ? -.525 : .525, y, u * .84], IV, .9]; }], [1.3, () => { const p = rect(1.45, .26); return [[p[0], 1.93 + p[1] * rr(), (rr() - .5) * 1.1], EM, 1.2]; }], [.8, () => { const p = rect(.66, .5); return [[p[0], 1.38 + p[1], .44], GO, 1.05]; }],
+    [2.2, () => { const s = rr() < .5 ? -1 : 1, u = rr(), k = Math.floor(u * 6); return [cap([s * (.55 + u * 1.05), .98, .3], [s * (.56 + u * 1.05), .98, .3], .055, .055), k % 2 ? IV : EM, 1.25]; }],
+    [1.1, ray([-1.75, .95, .1], [0, 1.38, .45], GO, 1.6)], [.25, ray([.2, 1.38, .45], [1.8, 1.0, .1], GO, 1.3)]),
   // and then nobody does
   ak2: () => pick([3, patient(-1.25, 1, { h1: [.36, .6, .05] })], [3, doctor(1.25, -1, { h1: [.36, .6, .05] })], [.6, ray([-.7, .97, .05], [.7, 1.02, .05], GO, 1.7)], [.6, ray([.7, 1.02, -.05], [-.7, .97, -.05], IV, 1.4)], [1.3, () => { const u = rr(); return [[Math.cos(u * PI) * 1.5, 1.72 + Math.sin(u * PI) * .95, nn() * .03], GO, 1.35]; }], [.9, () => { const g = rr() * 2 * PI, r = .5 + rr() * 2.2; return [[Math.cos(g) * r, .02, Math.sin(g) * r * .6], GO, .8]; }]),
   // منارة: one child is missing and nobody notices
