@@ -14,6 +14,22 @@ $('f').addEventListener('input', link); $('f').addEventListener('submit', e => e
 const cv = $('gl');
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const gl = !still && cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+{ // the app gallery: plain HTML, so it works even without WebGL
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, rails = [...document.querySelectorAll('.rail')], tabs = [...document.querySelectorAll('[data-tab]')], box = document.getElementById('box'), slot = document.getElementById('slot'), say = document.getElementById('say');
+  let cur = rails[0], at = 0, shown = false; const items = () => [...cur.querySelectorAll('.ph')];
+  const reels = () => rails.forEach(r => { const v = r.querySelector('video'), go = shown && r === cur && !box.open && !calm; go ? v.play().catch(() => {}) : v.pause(); });
+  const pick = k => { rails.forEach(r => r.hidden = r.dataset.app !== k); tabs.forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === k)); cur = rails.find(r => !r.hidden); cur.scrollLeft = 0; reels(); };
+  tabs.forEach(b => b.onclick = () => pick(b.dataset.tab)); document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => pick(a.dataset.go)));
+  document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => cur.scrollBy({ left: -b.dataset.step * items()[0].offsetWidth * 2.2, behavior: 'smooth' }));
+  new IntersectionObserver(e => { shown = e[0].isIntersecting; reels(); }, { threshold: .35 }).observe(document.getElementById('gal'));
+  const near = new IntersectionObserver(e => { if (e[0].isIntersecting) { near.disconnect(); rails.forEach(r => { const v = r.querySelector('video'); v.poster = v.dataset.poster; }); } }, { rootMargin: '150%' }); near.observe(document.getElementById('gal'));
+  const show = i => { const l = items(); at = (i + l.length) % l.length; const b = l[at], v = b.querySelector('video'); let e; if (v) { e = document.createElement('video'); e.src = v.getAttribute('src'); e.poster = v.poster; e.controls = e.loop = e.muted = e.playsInline = true; e.autoplay = !calm; } else { e = new Image(); e.src = b.querySelector('img').src; e.alt = b.querySelector('img').alt; } slot.replaceChildren(e); say.textContent = b.parentElement.querySelector('figcaption').textContent; };
+  rails.forEach(r => r.addEventListener('click', e => { const b = e.target.closest('.ph'); if (!b) return; show(items().indexOf(b)); box.showModal(); reels(); }));
+  box.addEventListener('close', () => { slot.replaceChildren(); reels(); }); box.addEventListener('click', e => { if (e.target === box) box.close(); });
+  document.querySelectorAll('[data-turn]').forEach(b => b.onclick = () => show(at + +b.dataset.turn)); document.getElementById('shut').onclick = () => box.close();
+  box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') show(at + 1); if (e.key === 'ArrowRight') show(at - 1); });
+  let x0 = null; slot.addEventListener('touchstart', e => x0 = e.touches[0].clientX, { passive: true }); slot.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) show(at + (d > 0 ? 1 : -1)); }, { passive: true });
+}
 if (!gl) { root.classList.add('flat'); return; }
 
 /* ---------- maths ---------- */
@@ -149,11 +165,23 @@ for (let i = 0; i < 4; i++) { slat(Cq + .08, .42, 0, Cq + .02, -.78 + i * .52, P
 
 /* ---------- the four pieces of work ---------- */
 const projects = [
-  { id: 'p1', side: -1, phones: ['s-ak1.webp', 's-ak3.webp'] },
-  { id: 'p2', side: 1, phones: ['s-m0.webp', 's-m23.webp'] },
+  { id: 'p1', side: -1, film: 'v-akkaz.mp4', phones: ['s-ak1.webp', 's-ak3.webp'] },
+  { id: 'p2', side: 1, film: 'v-manara.mp4', phones: ['s-m0.webp', 's-m23.webp'] },
   { id: 'p3', side: -1, web: ['s-bar2.webp'] },
   { id: 'p4', side: 1, web: ['s-dy0.webp', 's-dy1.webp'] },
 ];
+// the front phone plays the real app: a muted film uploaded as its screen, only while it is on stage
+const thrifty = navigator.connection && navigator.connection.saveData;
+const film = (p, want) => {
+  if (thrifty || !p.film) return null; let f = p.f;
+  if (!f) { if (!want) return null; const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.src = p.film; f = p.f = { v, on: false, seen: -1 }; }
+  if (want !== f.on) { f.on = want; want ? f.v.play().catch(() => {}) : f.v.pause(); }
+  if (want && f.v.readyState > 1 && f.v.currentTime !== f.seen) {
+    f.seen = f.v.currentTime; const k = 'film-' + p.id;
+    if (!TX[k]) TX[k] = { t: upload(f.v), at: 1 }; else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TX[k].t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, f.v); gl.generateMipmap(gl.TEXTURE_2D); }
+  }
+  return TX['film-' + p.id] ? 'film-' + p.id : null;
+};
 
 /* ---------- layout ---------- */
 let vw, vh, wide, W3, H3 = 6.43, keys = [], S = {}, dpr = Math.min(devicePixelRatio || 1, 1.75);
@@ -161,11 +189,11 @@ const CZ = 12, FL = 1 / Math.tan(PI / 12), PRJ = new Float32Array(16);
 const measure = () => {
   vw = innerWidth; vh = cv.clientHeight || innerHeight; wide = vw / vh > 1; cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); W3 = H3 * vw / vh;
   PRJ.fill(0); PRJ[0] = FL * vh / vw; PRJ[5] = FL; PRJ[10] = -(40 + 1) / 39; PRJ[11] = -1; PRJ[14] = -80 / 39;
-  for (const i of ['top', 'out', 'p1', 'p2', 'p3', 'p4', 'how', 'idea']) { const e = $(i), r = e.getBoundingClientRect(); S[i] = { t: r.top + scrollY, h: r.height }; S[i].k = S[i].t + (r.height - vh) / 2; }
+  for (const i of ['top', 'out', 'p1', 'p2', 'gal', 'p3', 'p4', 'how', 'idea']) { const e = $(i), r = e.getBoundingClientRect(); S[i] = { t: r.top + scrollY, h: r.height }; S[i].k = S[i].t + (r.height - vh) / 2; }
 };
 addEventListener('resize', measure); new ResizeObserver(measure).observe(document.body);
 
-const fades = [['top', '#top .pin'], ['out', '#out .pin'], ...projects.map(p => [p.id, `#${p.id} .pin`]), ['how', '#how .pin']].map(([id, q]) => ({ id, el: document.querySelector(q), o: 1 }));
+const fades = [['top', '#top .pin'], ['out', '#out .pin'], ...projects.map(p => [p.id, `#${p.id} .pin`]), ['gal', '#gal .pin'], ['how', '#how .pin']].map(([id, q]) => ({ id, el: document.querySelector(q), o: 1 }));
 
 /* ---------- input ---------- */
 let mx = 0, my = 0, ex = 0, ey = 0, drag = 0, spin = 0, spinV = 0, open = 0, wantOpen = false, seen = false, last = performance.now(), busy = last;
@@ -197,12 +225,12 @@ const frame = now => {
   open = cl(open + (wantOpen ? dt / 1.1 : -dt / .7));
   const hs = (y - S.top.t) / vh, burst = Math.max(ss(.1, .9, hs), 1 - (1 - open) ** 2);
   if (!drag) { spin += spinV; spinV *= Math.exp(-dt * 3.5); }
-  FLy = wide ? -2.05 : -.22;
+  FLy = wide ? -2.05 : lp(-.22, -2.05, ss(.8, .3, Math.abs(y - S.gal.k) / vh));
 
   // where the bulb wants to be in every section
   const q = wide ? W3 * .235 : 0, hx = wide ? -W3 * .15 : 0, cs = wide ? 1.42 : Math.min(1.02, W3 / 3.4), cy = FLy + 1.09 * cs;
   const P = [[S.top.k, pose(hx, cy - .1 * cs, .05, cs * .92, 1)], [S.out.k, pose(-q, wide ? -.15 : FLy + 1.35, 1.2, wide ? 1.7 : 1.12, 1.25)]];
-  projects.forEach(p => { const s = wide ? .62 : .42; P.push([S[p.id].k, pose(p.side * q - p.side * (wide ? 2.05 : W3 * .33), FLy + .9 * s, 1.5, s, .85)]); });
+  projects.forEach(p => { const s = wide ? .62 : .42; P.push([S[p.id].k, pose(p.side * q - p.side * (wide ? 2.05 : W3 * .33), FLy + .9 * s, 1.5, s, .85)]); if (p.id === 'p2') P.push([S.gal.k, wide ? pose(-W3 * .17, 2.3, .3, .4, 1.05) : pose(-W3 * .3, 1.98, .3, .34, 1)]); });
   const hp = cl((y - S.how.t) / Math.max(1, S.how.h - vh)), hk = Math.min(3, Math.floor(hp * 4)), hf = ss(.55, 1, hp * 4 - hk), sg = wide ? Math.min(1, W3 / 12.6) : .52, sx = -q;
   const hgt = i => (.42 + i * .62) * sg, stp = i => [sx + (1.86 - i * 1.24) * sg, FLy + hgt(i)];
   const s0 = stp(hk), s1 = stp(Math.min(3, hk + 1)), kk = hk < 3 ? hf : 0, bs = .74 * sg, stand = pose(lp(s0[0], s1[0], kk), lp(s0[1], s1[1], kk) + .86 * bs + Math.sin(kk * PI) * .55 * sg, 0, bs, 1);
@@ -235,9 +263,9 @@ const frame = now => {
     }
     // the gallery: scrolling walks sideways past each piece
     for (const p of projects) {
-      const raw = (y - S[p.id].k) / vh, a = Math.abs(raw); if (a < 2) (p.phones || p.web).forEach(tex); if (a > 1.3) continue;
+      const raw = (y - S[p.id].k) / vh, a = Math.abs(raw); if (a < 2) (p.phones || p.web).forEach(tex); const reel = ref ? 0 : film(p, a < .75); if (!ref) p.reel = reel; if (a > 1.3) continue;
       const e = Math.sign(raw) * Math.max(0, a - .14) / .86, on = 1 - ss(.3, .85, a), cx = p.side * q + e * W3 * 1.05, sc = wide ? Math.min(1.2, W3 / 8.4) : Math.min(.95, W3 / 4.2);
-      if (p.phones) p.phones.forEach((n, i) => { const f = i ? 1.12 : .98, h = 1.525 * sc, m = M(p.side * q + e * W3 * 1.05 * f + (i ? -.82 : .82) * sc, FLy + h + .1 + (i ? 0 : .16) * sc, i ? -.55 : .25, 0, (i ? .3 : -.24) + ex * .1 + e * .9, 0, sc); put(G.phone, m, BODY, .26, .9); screen(m, 1.31, 2.922, .155, n, null, 0, on, now); });
+      if (p.phones) p.phones.forEach((n, i) => { const f = i ? 1.12 : .98, h = 1.525 * sc, m = M(p.side * q + e * W3 * 1.05 * f + (i ? -.82 : .82) * sc, FLy + h + .1 + (i ? 0 : .16) * sc, i ? -.55 : .25, 0, (i ? .3 : -.24) + ex * .1 + e * .9, 0, sc); put(G.phone, m, BODY, .26, .9); screen(m, 1.31, 2.922, .155, !i && p.reel || n, null, 0, on, now); });
       else { const w = wide ? sc * 1.24 : sc * 1.2, m = M(cx, FLy + 1.21 * w + .14, 0, 0, -p.side * .2 + ex * .1 + e * .9, 0, w); put(G.web, m, BODY, .26, .9); screen(m, 2.88, 2.3, .06, p.web[0], p.web[1], p.web[1] ? ss(.34, .1, a) * (.92 + .08 * Math.sin(t * 5)) : 0, on, now); }
     }
     const hv = (y - S.how.t) / vh, hr = (y - S.how.t - S.how.h + vh) / vh; if (hv > -1.1 && hr < 1.1) { const off = (hv < 0 ? hv : hr > 0 ? hr : 0) * W3 * 1.05; for (let i = 0; i < 4; i++) { const a = stp(i), h = hgt(i); put(G.plinth, M(a[0] + off, FLy + h / 2, 0, 0, -.32 + ex * .06, 0, sg, h, sg), STONE, .2); } }
