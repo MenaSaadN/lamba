@@ -68,16 +68,25 @@ const slab = (w, h, r, d, bv = .03) => {
 const quad = mesh([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2, 0, 2, 3]);
 const smooth = (pts, k = 5) => { const o = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)]; for (let s = 0; s < k; s++) { const t = s / k; o.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3))); } } o.push(pts.at(-1)); return o; };
 const ball = (r = 1, n = 18) => Array.from({ length: n + 1 }, (_, i) => [Math.sin(i / n * PI) * r, -Math.cos(i / n * PI) * r]);
-const Y = [1, .55, .02], W = [.9, .9, .92], K = [.02, .02, .05], R = [.75, .06, .03], T = [.8, .5, .25], O = [.62, .24, .06], CR = [.92, .84, .7];
+// a thin tube along a path: the filament
+const tube = (pts, r, seg = 6) => {
+  const p = [], n = [], i = []; pts.forEach((q, a) => {
+    const u = pts[Math.max(0, a - 1)], w = pts[Math.min(pts.length - 1, a + 1)]; let d = [0, 1, 2].map(k => w[k] - u[k]); const l = Math.hypot(...d); d = d.map(x => x / l);
+    const h = Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; let e = [d[1] * h[2] - d[2] * h[1], d[2] * h[0] - d[0] * h[2], d[0] * h[1] - d[1] * h[0]]; const m = Math.hypot(...e); e = e.map(x => x / m); const f = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
+    for (let s = 0; s < seg; s++) { const t = s / seg * 2 * PI, c = Math.cos(t), g = Math.sin(t), o = [0, 1, 2].map(k => e[k] * c + f[k] * g); p.push(...q.map((x, k) => x + o[k] * r)); n.push(...o); }
+    if (a) for (let s = 0; s < seg; s++) { const k = (a - 1) * seg + s, k2 = (a - 1) * seg + (s + 1) % seg; i.push(k, k + seg, k2, k2, k + seg, k2 + seg); }
+  }); return mesh(p, n, i);
+};
+const K = [.03, .03, .035], cage = [], loops = 7;
+for (let a = 0; a <= loops * 24; a++) { const t = a / 24, z = Math.abs((t % 1) * 2 - 1), h = .5 - .5 * Math.cos(z * PI), g = t / loops * 2 * PI * .92; cage.push([Math.cos(g) * (.075 + .085 * h), -.06 + h * .5, Math.sin(g) * (.075 + .085 * h)]); }
 const G = {
   box: box(),
-  glass: lathe(smooth([[.26, -.45], [.265, -.38], [.295, -.28], [.36, -.16], [.44, -.02], [.5, .13], [.525, .28], [.51, .42], [.46, .55], [.37, .66], [.25, .735], [.12, .772], [0, .78]], 4), 48),
-  screw: lathe([[0, -.83, K], [.09, -.82, K], [.15, -.76, K], [.17, -.73, K], ...Array.from({ length: 25 }, (_, i) => [.255 + .036 * Math.cos(i / 24 * 6 * PI), -.72 + i * .0115]), [.27, -.435]], 40),
-  eye: lathe(ball(1, 14), 20),
-  phone: slab(1.44, 3.05, .21, .12), web: slab(2.98, 2.42, .1, .12), stair: slab(1.2, 1, .14, 1.5, .06), plusA: slab(1, .34, .1, .34, .06), plusB: slab(.34, 1, .1, .34, .06),
-  balloon: lathe([[.03, -1.28], [.12, -1.24], [.02, -1.14], ...smooth([[.05, -1.1], [.42, -.72], [.78, -.12], [.84, .32], [.62, .76], [.3, .96], [0, 1.02]], 4)], 28),
-  pencil: lathe([[0, 1.5, R], [.15, 1.5, R], [.16, 1.28, R], [.16, 1.28, W], [.16, 1.12, W], [.16, 1.12, Y], [.16, -1, Y], [.16, -1, T], [.055, -1.38, T], [.055, -1.38, K], [0, -1.54, K]].reverse(), 6),
-  tower: lathe([[0, -1.6, CR], [.62, -1.6, CR], [.55, -1, CR], [.55, -1, O], [.49, -.45, O], [.49, -.45, CR], [.43, .1, CR], [.43, .1, O], [.38, .6, O], [.5, .62, O], [.5, .72, O], [.24, .74, [3, 2, .7]], [.24, 1.15, [3, 2, .7]], [.36, 1.17, O], [.2, 1.42, O], [0, 1.55, O]], 32),
+  glass: lathe(smooth([[.26, -.45], [.265, -.38], [.295, -.28], [.36, -.16], [.44, -.02], [.5, .13], [.525, .28], [.51, .42], [.46, .55], [.37, .66], [.25, .735], [.12, .772], [0, .78]], 5), 56),
+  screw: lathe([[0, -.83, K], [.09, -.82, K], [.15, -.76, K], [.17, -.73, K], ...Array.from({ length: 31 }, (_, i) => [.255 + .032 * Math.cos(i / 30 * 6 * PI), -.72 + i * .0092]), [.275, -.435], [.275, -.4], [.262, -.39]], 48),
+  stem: lathe(smooth([[.0, -.46], [.13, -.44], [.075, -.36], [.034, -.26], [.03, -.12], [.045, -.09], [0, -.07]], 4), 20),
+  post: lathe([[0, -.12], [.009, -.12], [.009, .5], [.02, .51], [0, .53]], 8),
+  cage: tube(cage, .0065, 5),
+  phone: slab(1.44, 3.05, .21, .12), web: slab(2.98, 2.42, .1, .1), plinth: slab(1.16, 1, .02, 1.3, .012),
 };
 
 /* ---------- shaders ---------- */
@@ -90,26 +99,37 @@ const prog = (vs, fs) => {
 };
 const TONE = `vec3 tone(vec3 c){float p=max(c.r,max(c.g,c.b));if(p>.76){float n=1.-.0576/(p-.52);c*=n/p;c=mix(c,vec3(n),1.-1./(.15*(p-n)+1.));}return pow(max(c,0.),vec3(.4545));}`;
 const VS = `layout(location=0)in vec3 P;layout(location=1)in vec3 N;layout(location=2)in vec3 C;uniform mat4 m,v;out vec3 w,n,c,q;void main(){vec4 a=m*vec4(P,1.);w=a.xyz;mat3 k=mat3(m);n=mat3(cross(k[1],k[2]),cross(k[2],k[0]),cross(k[0],k[1]))*N;c=C;q=P*vec3(length(k[0]),length(k[1]),length(k[2]));gl_Position=v*a;}`;
-const std = prog(VS, TONE + `in vec3 w,n,c,q;uniform vec3 col,eye,lo,hi,lp;uniform float rough,metal,glow,key,li,kind,seed;
-vec3 env(vec3 d,float r){vec3 e=mix(lo,hi,smoothstep(-.7,.9,d.y));float s=mix(.015,.5,r);
- e+=key*vec3(1.,.97,.92)*smoothstep(.972-s,.984+s*.2,dot(d,normalize(vec3(-.5,.62,.6))))*mix(4.4,.6,r);
- e+=key*vec3(.75,.86,1.)*smoothstep(.16+s,.1,abs(d.x-.74))*smoothstep(-.55,-.1,d.y)*smoothstep(.85,.5,d.y)*mix(1.2,.15,r);return e;}
-void main(){vec3 N=normalize(n),V=normalize(eye-w);if(dot(N,V)<0.)N=-N;float nv=max(dot(N,V),0.);vec3 b=col*c;
- if(kind>.5&&kind<1.5){float g=sin(q.y*70.+sin(q.x*2.3+seed*7.)*3.+seed*20.)*.5+.5,h=sin(q.y*23.+sin(q.x*1.1+seed*3.)*4.+seed*40.)*.5+.5;b*=mix(.62,1.12,g*.45+h*.55)*(.82+.36*fract(seed*3.7));}
- vec3 d=b*mix(lo,hi,N.y*.5+.5)*.85+b*key*max(dot(N,normalize(vec3(-.45,.65,.62))),0.)*vec3(1.,.97,.93)*1.15;
- vec3 l=lp-w;float r2=dot(l,l);d+=b*li*vec3(1.,.55,.16)*max(dot(N,l)/sqrt(r2),0.)/(.35+r2);
+// ref: 1 while drawing the mirror image in the polished floor
+const FLOOR = `uniform float fl,ref;float mir(float y){if(y<fl)discard;return ref>.5?.30*exp(-(y-fl)*.85):1.;}`;
+const std = prog(VS, TONE + FLOOR + `in vec3 w,n,c,q;uniform vec3 col,eye,lp;uniform float rough,metal,key,li,kind,seed;
+vec3 env(vec3 d,float r){vec3 e=mix(vec3(.004),vec3(.030,.031,.036),smoothstep(-.6,.9,d.y));float s=mix(.012,.5,r);
+ e+=key*vec3(.92,.96,1.)*smoothstep(.14+s,.10,abs(d.x+.62))*smoothstep(-.35,.1,d.y)*smoothstep(.95,.6,d.y)*mix(1.5,.16,r);
+ e+=key*vec3(1.,.93,.84)*smoothstep(.07+s,.04,abs(d.x-.8))*smoothstep(-.5,0.,d.y)*smoothstep(.9,.5,d.y)*mix(1.1,.12,r);
+ e+=key*vec3(.9,.95,1.)*smoothstep(.72-s,.9,d.y)*mix(.5,.12,r);return e;}
+void main(){float f=mir(w.y);vec3 N=normalize(n),V=normalize(eye-w);if(kind<2.5&&dot(N,V)<0.)N=-N;float nv=abs(dot(N,V));vec3 b=col*c;
+ if(kind>4.5){o=vec4(tone(b*key)*f,1.);return;}
+ if(kind>.5&&kind<1.5){float g=sin(q.y*95.+sin(q.x*1.7+seed*7.)*3.5+seed*20.)*.5+.5,h=sin(q.y*31.+sin(q.x*.9+seed*3.)*4.+seed*40.)*.5+.5;b*=mix(.45,1.15,g*.35+h*.65)*(.75+.5*fract(seed*3.7));}
+ vec3 l=lp-w;float r2=dot(l,l);vec3 Lw=vec3(1.,.60,.27);float nl=max(dot(N,l)/sqrt(r2),0.);
+ vec3 d=b*vec3(.028,.029,.034)*(N.y*.5+.8)+b*key*vec3(.9,.95,1.)*max(dot(N,normalize(vec3(-.6,.7,.4))),0.)*.10+b*li*Lw*nl/(.3+r2)*2.4;
  vec3 F=mix(vec3(.04),b,metal);F+=(max(vec3(1.-rough),F)-F)*pow(1.-nv,5.);
- vec3 a=d*(1.-metal)+env(reflect(-V,N),rough)*F;
- if(kind>1.5)a+=glow*mix(vec3(1.,.27,.0),vec3(1.,.56,.03),nv)*(.55+.45*nv);
- a+=max(c-1.,0.)*b*.8;o=vec4(tone(a),1.);}`);
-const scr = prog(`layout(location=0)in vec3 P;uniform mat4 m,v;out vec2 u;void main(){u=P.xy*.5+.5;gl_Position=v*m*vec4(P,1.);}`,
-  `in vec2 u;uniform sampler2D a,b;uniform vec2 s;uniform float r,k,on,sh;void main(){vec2 d=abs((u-.5)*s)-s*.5+r;float e=length(max(d,0.))-r;float w=fwidth(e);float al=1.-smoothstep(-w,w,e);if(al<.01)discard;vec2 t=vec2(u.x,1.-u.y);vec3 c=mix(texture(a,t).rgb,texture(b,t).rgb,k);c=mix(vec3(.05,.08,.2),c,on);c+=.10*smoothstep(.0,.25,.5-abs(u.x*.8+u.y*.5-sh))*smoothstep(.2,.5,.5-abs(u.x*.8+u.y*.5-sh));o=vec4(c,al);}`);
+ vec3 H=normalize(normalize(l)+V);float sp=pow(max(dot(N,H),0.),mix(260.,14.,rough))*mix(5.,.35,rough);
+ vec3 a=d*(1.-metal)+env(reflect(-V,N),rough)*F+Lw*li*sp*F/(.3+r2)*3.;
+ if(kind>1.5){float e=pow(1.-nv,2.6);a=env(reflect(-V,N),.03)*(.10+1.1*e)+vec3(1.,.50,.16)*li*(.018+.30*e*e);o=vec4(tone(a)*f,(.05+.34*e)*f);return;}
+ o=vec4(tone(a)*f,1.);}`);
+const scr = prog(`layout(location=0)in vec3 P;uniform mat4 m,v;out vec2 u;out float y;void main(){u=P.xy*.5+.5;vec4 a=m*vec4(P,1.);y=a.y;gl_Position=v*a;}`,
+  FLOOR + `in vec2 u;in float y;uniform sampler2D a,b;uniform vec2 s;uniform float r,k,on,sh;void main(){float f=mir(y);vec2 d=abs((u-.5)*s)-s*.5+r;float e=length(max(d,0.))-r;float w=fwidth(e);float al=1.-smoothstep(-w,w,e);if(al<.01)discard;vec2 t=vec2(u.x,1.-u.y);vec3 c=mix(texture(a,t).rgb,texture(b,t).rgb,k);c=c*on*.94+vec3(.012);float g=.5-abs(u.x*.8+u.y*.5-sh);c+=.055*smoothstep(0.,.3,g)*smoothstep(.2,.5,g);o=vec4(c*f,al);}`);
 const bg = prog(`layout(location=0)in vec3 P;void main(){gl_Position=vec4(P.xy,.9999,1.);}`,
-  `uniform vec3 A,B;uniform vec2 C;uniform float S,pu,li;void main(){float d=distance(gl_FragCoord.xy,C)/S/(1.+pu),k=0.,w=1.5/S;for(int i=0;i<4;i++){float r=.36+float(i)*.27;k+=(1.-smoothstep(r-w,r+w,d))*.25;}vec3 c=mix(A,B,k);c+=vec3(1.,.55,.16)*li*exp(-d*3.2);o=vec4(c,1.);}`);
+  `uniform vec2 C;uniform float S,F,li,ray,rot,day;float n(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 g=gl_FragCoord.xy;float hz=smoothstep(-.012*S,.012*S,g.y-F);vec2 m=vec2(g.x,F+abs(g.y-F));vec2 p=(m-C)/S;float d=length(p);
+ vec3 c=vec3(.0265,.0265,.030)+vec3(.018,.018,.022)*smoothstep(1.3,0.,length((m-vec2(C.x,F))/S*vec2(.6,1.)));
+ vec3 L=vec3(1.,.63,.33);float w=exp(-d*3.1)*.62+exp(-d*8.)*.5;
+ float a=atan(p.y,p.x)+rot,r=pow(.5+.5*sin(a*7.+1.3*sin(a*3.+.7)),5.)+.6*pow(.5+.5*sin(a*11.+2.1),7.);
+ w=mix(w,w*.22+r*exp(-d*2.2)*.34,ray);c+=L*w*li;c+=vec3(1.,.72,.45)*day*(.10+.34*exp(-d*1.6));
+ vec3 fcol=mix(vec3(.020),c*.42,exp(-abs(g.y-F)/S*2.6));c=mix(fcol,c,hz);c+=(n(g)-.5)/170.;o=vec4(c,1.);}`);
 const glow = prog(`layout(location=0)in vec3 P;uniform mat4 v;uniform vec4 c;out vec2 u;void main(){u=P.xy;gl_Position=v*vec4(c.xyz+P*c.w,1.);}`,
-  `in vec2 u;uniform float a;void main(){float d=max(0.,1.-length(u));o=vec4(vec3(1.,.66,.2)*a*(d*d*.8+pow(d,6.)*.5),0.);}`);
+  `in vec2 u;uniform vec3 a;void main(){float d=max(0.,1.-length(u));o=vec4(a*(d*d*d*.6+pow(d,9.)*.9),0.);}`);
 const word = prog(`layout(location=0)in vec3 P;uniform mat4 m,v;out vec2 u;out vec3 w;void main(){u=vec2(P.x*.5+.5,.5-P.y*.5);vec4 a=m*vec4(P,1.);w=a.xyz;gl_Position=v*a;}`,
-  `in vec2 u;in vec3 w;uniform sampler2D a;uniform vec3 lp,dark;uniform float li,al;void main(){float t=texture(a,u).r*al;if(t<.01)discard;float d=distance(w.xy,lp.xy);vec3 c=dark+vec3(1.,.74,.3)*li*exp(-d*.62);o=vec4(min(c,1.),t);}`);
+  FLOOR + `in vec2 u;in vec3 w;uniform sampler2D a;uniform vec3 lp;uniform float li;void main(){float f=mir(w.y),t=texture(a,u).r;if(t<.01)discard;float d=distance(w.xy,lp.xy);o=vec4(vec3(1.,.70,.42)*li*exp(-d*.36)*t*f,0.);}`);
 
 /* ---------- textures, fetched only when their section is near ---------- */
 const TX = {}, blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([20, 28, 70, 255]));
@@ -117,7 +137,7 @@ const upload = src => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_
 const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
 const tex = n => { if (!TX[n]) { TX[n] = { t: blank, at: 0 }; const i = new Image(); i.src = n; i.decode().then(() => { TX[n].t = upload(i); TX[n].at = performance.now(); }).catch(() => {}); } return TX[n]; };
 let wordTex = null;
-document.fonts.load('400px Lal', 'لمبة').then(() => { const c = document.createElement('canvas'); c.width = 1536; c.height = 900; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1536, 900); g.fillStyle = '#fff'; g.font = '760px Lal'; g.textAlign = 'center'; g.direction = 'rtl'; const b = g.measureText('لمبة'); g.fillText('لمبة', 768, 450 + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2); wordTex = upload(c); });
+document.fonts.load('600 400px Alx', 'لمبة').then(() => { const c = document.createElement('canvas'); c.width = 1536; c.height = 900; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1536, 900); g.fillStyle = '#fff'; g.font = '600 560px Alx'; g.textAlign = 'center'; g.direction = 'rtl'; const b = g.measureText('لمبة'); g.fillText('لمبة', 768, 450 + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2); wordTex = upload(c); });
 
 /* ---------- the box ---------- */
 const slats = [], Cq = 2.1, hh = Cq / 2, slat = (w, h, x, y, z, rx = 0, ry = 0, rz = 0) => { const p = [x, y - hh, z], l = Math.hypot(p[0], p[1] + .2, p[2]) || 1, i = slats.length; slats.push({ w, h, p, r: [rx, ry, rz], d: [p[0] / l, (p[1] + .2) / l, p[2] / l], s: 6 + 4 * rnd(i), i }); };
@@ -126,17 +146,13 @@ slat(Cq + .1, .26, 0, .15, hh + .03); slat(Cq + .1, .26, 0, Cq - .12, hh + .03);
 [-.95, -.4, .4, .95].forEach(x => slat(Cq, .13, x, hh, hh - .04, 0, 0, PI / 2));
 for (let i = 0; i < 4; i++) { slat(Cq + .08, .42, 0, Cq + .02, -.78 + i * .52, PI / 2); if (i < 4) slat(Cq, .42, 0, .02, -.78 + i * .52, PI / 2); }
 
-/* ---------- worlds ---------- */
-const world = (a, b) => [lin(a), lin(b), a, b];
-const NIGHT = world('#060920', '#151b52'), BLUE = world('#1b3cdb', '#4f7bff');
-const srgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+/* ---------- the four pieces of work ---------- */
 const projects = [
-  { id: 'p1', w: world('#083f49', '#1c7f7e'), side: -1, phones: ['s-ak1.webp', 's-ak3.webp'], props: ['plus', ['#e9fff8', '#6fe0c4', '#ff6a4d']] },
-  { id: 'p2', w: world('#081f1e', '#1c4d47'), side: 1, phones: ['s-m0.webp', 's-m23.webp'], props: ['tower', ['#ffffff']] },
-  { id: 'p3', w: world('#432513', '#87512d'), side: -1, web: ['s-bar.webp'], props: ['pencil', ['#ffffff', '#ff9f8a', '#8fd0ff']] },
-  { id: 'p4', w: world('#82101a', '#c92a2c'), side: 1, web: ['s-dy0.webp', 's-dy1.webp'], props: ['balloon', ['#ffc928', '#ffffff', '#2f3cff', '#ff6a5a']] },
+  { id: 'p1', side: -1, phones: ['s-ak1.webp', 's-ak3.webp'] },
+  { id: 'p2', side: 1, phones: ['s-m0.webp', 's-m23.webp'] },
+  { id: 'p3', side: -1, web: ['s-bar.webp'] },
+  { id: 'p4', side: 1, web: ['s-dy0.webp', 's-dy1.webp'] },
 ];
-const PP = [[-.44, .36, -1.5, .5], [.46, .42, -2.5, .62], [-.5, -.34, .8, .42], [.5, -.3, -.6, .5], [.04, .47, -3, .4], [-.1, -.48, 1, .34], [.2, -.46, -2.5, .46]];
 
 /* ---------- layout ---------- */
 let vw, vh, wide, W3, H3 = 6.43, keys = [], S = {}, dpr = Math.min(devicePixelRatio || 1, 1.75);
@@ -162,110 +178,92 @@ addEventListener('scroll', () => busy = performance.now(), { passive: true });
 let typed = 0; const ty = () => { typed = cl($('d').value.trim().length / 45); busy = performance.now(); }; $('d').addEventListener('input', ty); ty();
 
 /* ---------- drawing ---------- */
-let VP, cur, L = { p: [0, 0, 0], i: 0 }, env = {};
-const use = p => { if (cur !== p) { cur = p; gl.useProgram(p.p); if (p.u.v) gl.uniformMatrix4fv(p.u.v, false, VP); if (p === std) { gl.uniform3f(std.u.eye, 0, 0, CZ); gl.uniform3fv(std.u.lo, env.lo); gl.uniform3fv(std.u.hi, env.hi); gl.uniform3fv(std.u.lp, L.p); gl.uniform1f(std.u.li, L.i); gl.uniform1f(std.u.key, env.key); } } return p.u; };
+let VP, cur, L = { p: [0, 0, 0], i: 0 }, FLy = -2, ref = 0, keyL = 1;
+const use = p => { if (cur !== p) { cur = p; gl.useProgram(p.p); if (p.u.v) gl.uniformMatrix4fv(p.u.v, false, VP); if (p.u.fl) { gl.uniform1f(p.u.fl, FLy); gl.uniform1f(p.u.ref, ref); } if (p === std) { gl.uniform3f(p.u.eye, 0, 0, CZ); gl.uniform3fv(p.u.lp, L.p); gl.uniform1f(p.u.li, L.i); gl.uniform1f(p.u.key, keyL); } } return p.u; };
 const go = g => { gl.bindVertexArray(g.v); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0); };
-const put = (g, m, col, rough = .4, metal = 0, kind = 0, seed = 0, gw = 0) => { const u = use(std); gl.uniformMatrix4fv(u.m, false, m); gl.uniform3fv(u.col, col); gl.uniform1f(u.rough, rough); gl.uniform1f(u.metal, metal); gl.uniform1f(u.kind, kind); gl.uniform1f(u.seed, seed); gl.uniform1f(u.glow, gw); gl.vertexAttrib3f(2, 1, 1, 1); go(g); };
-const WOOD = lin('#b87a42'), BODY = lin('#141c48'), GLASS = lin('#ffc814'), MET = lin('#c9d0e0'), EYE = lin('#0c1020'), WHITE = [1, 1, 1], STAIR = lin('#ffc928'), PALE = lin('#e8edff');
-const screen = (m, w, h, r, a, b, k, now) => { const A = tex(a), B = b ? tex(b) : A, u = use(scr); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniformMatrix4fv(u.m, false, mul(m, M(0, 0, .064, 0, 0, 0, w / 2, h / 2, 1))); gl.uniform2f(u.s, w, h); gl.uniform1f(u.r, r); gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1f(u.k, B.at ? k : 0); gl.uniform1f(u.on, A.at ? cl((now - A.at) / 350) : 0); gl.uniform1f(u.sh, .7 + ex * .5); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); go(quad); gl.disable(gl.BLEND); };
+const put = (g, m, col, rough = .4, metal = 0, kind = 0, seed = 0) => { const u = use(std); gl.uniformMatrix4fv(u.m, false, m); gl.uniform3fv(u.col, col); gl.uniform1f(u.rough, rough); gl.uniform1f(u.metal, metal); gl.uniform1f(u.kind, kind); gl.uniform1f(u.seed, seed); gl.vertexAttrib3f(2, 1, 1, 1); go(g); };
+const solid = () => { if (ref) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); };
+const WOOD = lin('#5a3a24'), BODY = lin('#3a3b40'), BRASS = lin('#d8a860'), STONE = lin('#2b2b2f'), ONE = [1, 1, 1];
+const screen = (m, w, h, r, a, b, k, on, now) => { const A = tex(a), B = b ? tex(b) : A, u = use(scr); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, ref ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.uniformMatrix4fv(u.m, false, mul(m, M(0, 0, .064, 0, 0, 0, w / 2, h / 2, 1))); gl.uniform2f(u.s, w, h); gl.uniform1f(u.r, r); gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1f(u.k, B.at ? k : 0); gl.uniform1f(u.on, A.at ? on * cl((now - A.at) / 500) : 0); gl.uniform1f(u.sh, .7 + ex * .5); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.t); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); go(quad); solid(); };
 
-const B = { x: 0, y: 0, z: 0, s: 1, vy: 0, ry: 0, rz: 0 }, colA = [...srgb('#060920')], colB = [...srgb('#151b52')], ring = [0, 0]; let first = true, stepOn = -1;
-const pose = (x, y, z, s, ry = 0) => ({ x, y, z, s, ry });
-const mix = (a, b, k) => ({ x: lp(a.x, b.x, k), y: lp(a.y, b.y, k) + Math.sin(k * PI) * .5, z: lp(a.z, b.z, k), s: lp(a.s, b.s, k), ry: lp(a.ry, b.ry, k) });
+const B = { x: 0, y: 0, z: 0, s: 1, vx: 0, rz: 0 }, ring = [0, 0]; let first = true, stepOn = -1, glowNow = 1;
+const pose = (x, y, z, s, li) => ({ x, y, z, s, li });
+const mix = (a, b, k) => ({ x: lp(a.x, b.x, k), y: lp(a.y, b.y, k) + Math.sin(k * PI) * .55, z: lp(a.z, b.z, k), s: lp(a.s, b.s, k), li: lp(a.li, b.li, k) });
 
 const frame = now => {
   const dt = Math.min(.05, (now - last) / 1000), t = now / 1000, y = scrollY; last = now;
-  ex += (mx - ex) * (1 - Math.exp(-dt * 6)); ey += (my - ey) * (1 - Math.exp(-dt * 6));
-  open = cl(open + (wantOpen ? dt / .9 : -dt / .5));
-  const hs = (y - S.top.t) / vh, burst = Math.max(ss(.08, .85, hs), open >= 1 ? 1 : 1 - (1 - open) ** 2);
-  if (!drag) { spin += spinV; spinV *= Math.exp(-dt * 4); }
+  ex += (mx - ex) * (1 - Math.exp(-dt * 4)); ey += (my - ey) * (1 - Math.exp(-dt * 4));
+  open = cl(open + (wantOpen ? dt / 1.1 : -dt / .7));
+  const hs = (y - S.top.t) / vh, burst = Math.max(ss(.1, .9, hs), 1 - (1 - open) ** 2);
+  if (!drag) { spin += spinV; spinV *= Math.exp(-dt * 3.5); }
+  FLy = wide ? -2.05 : -.22;
 
-  // where the bulb wants to be for every section
-  const q = wide ? W3 * .25 : 0, dy = wide ? 0 : 1.25, cs = wide ? 1.3 : Math.min(1.1, W3 / 3.55), cy = wide ? .62 : 1.02;
-  const P = [[S.top.k, pose(0, cy + hs * H3 * .55 - .12 * cs, .05, cs * .92)], [S.out.k, pose(-q, dy, 2.2, wide ? 1.75 : 1.15, 0)]];
-  projects.forEach(p => { const e = S[p.id]; const x = p.side * (wide ? W3 * .25 : 0) - p.side * (wide ? 1.75 : W3 * .27); P.push([e.k, pose(x, wide ? -1.75 : -.02, 2.3, wide ? .58 : .36, p.side * -.25)]); });
-  // stairs
-  const hp = cl((y - S.how.t) / Math.max(1, S.how.h - vh)), hk = Math.min(3, Math.floor(hp * 4)), hf = ss(.62, 1, hp * 4 - hk), sg = wide ? Math.min(1, W3 / 12.6) : .5, sx = -q * .92, sy = wide ? -1.9 : .72, stp = i => [sx + (1.95 - i * 1.3) * sg, sy + (i * .72 - .1) * sg];
-  const s0 = stp(hk), s1 = stp(Math.min(3, hk + 1)), kk = hk < 3 ? hf : 0, bs = .72 * sg, stand = pose(lp(s0[0], s1[0], kk), lp(s0[1], s1[1], kk) + .5 * sg + .83 * bs + Math.sin(kk * PI) * .9 * sg, .1, bs, .15 + kk * 2 * PI);
-  P.push([S.how.t + 1, stand], [S.how.t + S.how.h - vh, stand], [wide ? S.idea.k : S.idea.t, pose(wide ? -q : 0, wide ? .1 : H3 / 2 - 1.42 + Math.max(0, y - S.idea.t) / vh * H3, .6, wide ? 1.95 : .72, 0)]);
+  // where the bulb wants to be in every section
+  const q = wide ? W3 * .235 : 0, hx = wide ? -W3 * .15 : 0, cs = wide ? 1.42 : Math.min(1.02, W3 / 3.4), cy = FLy + 1.09 * cs;
+  const P = [[S.top.k, pose(hx, cy - .1 * cs, .05, cs * .92, 1)], [S.out.k, pose(-q, wide ? -.15 : FLy + 1.35, 1.2, wide ? 1.7 : 1.12, 1.25)]];
+  projects.forEach(p => { const s = wide ? .62 : .42; P.push([S[p.id].k, pose(p.side * q - p.side * (wide ? 2.05 : W3 * .33), FLy + .9 * s, 1.5, s, .85)]); });
+  const hp = cl((y - S.how.t) / Math.max(1, S.how.h - vh)), hk = Math.min(3, Math.floor(hp * 4)), hf = ss(.55, 1, hp * 4 - hk), sg = wide ? Math.min(1, W3 / 12.6) : .52, sx = -q;
+  const hgt = i => (.42 + i * .62) * sg, stp = i => [sx + (1.86 - i * 1.24) * sg, FLy + hgt(i)];
+  const s0 = stp(hk), s1 = stp(Math.min(3, hk + 1)), kk = hk < 3 ? hf : 0, bs = .74 * sg, stand = pose(lp(s0[0], s1[0], kk), lp(s0[1], s1[1], kk) + .86 * bs + Math.sin(kk * PI) * .55 * sg, 0, bs, 1);
+  P.push([S.how.t + 1, stand], [S.how.t + S.how.h - vh, stand], [wide ? S.idea.k : S.idea.t, pose(wide ? -q : 0, wide ? -.1 : H3 / 2 - 1.5 + Math.max(0, y - S.idea.t) / vh * H3, .6, wide ? 1.9 : .8, .22 + 1.5 * typed)]);
   const st = Math.min(3, hk + (hf > .5 ? 1 : 0)); if (st !== stepOn) { stepOn = st; document.querySelectorAll('#how li').forEach((l, i) => l.classList.toggle('on', i === st)); }
-  let T = P[0][1]; for (let i = 0; i < P.length - 1; i++) if (y >= P[i][0]) T = y >= P[i + 1][0] ? P[i + 1][1] : mix(P[i][1], P[i + 1][1], ss(.22, .8, (y - P[i][0]) / (P[i + 1][0] - P[i][0])));
-  if (y < S.out.k && burst > 0) { // popped out by a tap: jump towards the visitor
-    const j = open * (1 - ss(.05, .6, hs)), o = back(cl(open)); T = { ...T, y: T.y + j * .35, z: T.z + j * 2.6 * o, s: T.s * (1 + .12 * j), ry: T.ry + j * 2 * PI * ss(0, 1, open) };
-  }
-  const rate = first || burst < .04 ? 1 : 1 - Math.exp(-dt * 11), oy = B.y; for (const k of ['x', 'y', 'z', 's', 'ry']) B[k] += (T[k] - B[k]) * rate;
-  const vy = dt ? (B.y - oy) / dt : 0; B.vy += (vy - B.vy) * .2; B.rz += (cl((T.x - B.x) * .5, -.5, .5) - B.rz) * .15;
+  let T = P[0][1]; for (let i = 0; i < P.length - 1; i++) if (y >= P[i][0]) T = y >= P[i + 1][0] ? P[i + 1][1] : mix(P[i][1], P[i + 1][1], ss(.2, .82, (y - P[i][0]) / (P[i + 1][0] - P[i][0])));
+  if (y < S.out.k && open > 0) { const j = ss(0, 1, open) * (1 - ss(.05, .7, hs)); T = { ...T, y: T.y + j * (wide ? .75 : .55), z: T.z + j * 1.6, li: T.li + .35 * j }; }
+  const rate = first || burst < .03 ? 1 : 1 - Math.exp(-dt * 8), ox = B.x; for (const k of ['x', 'y', 'z', 's']) B[k] += (T[k] - B[k]) * rate;
+  glowNow += (T.li - glowNow) * (1 - Math.exp(-dt * 5)); B.vx += ((dt ? (B.x - ox) / dt : 0) - B.vx) * .12; B.rz += (cl(-B.vx * .035, -.32, .32) - B.rz) * .1;
 
   fades.forEach(f => { const e = S[f.id], o = 1 - ss(.36, .62, Math.max(0, f.id === 'how' ? Math.max(e.t - y, y - e.t - e.h + vh) / vh : Math.abs(y - e.k) / vh - (f.id === 'top' ? .12 : 0))); if (Math.abs(o - f.o) > .01 || (o !== f.o && (o === 0 || o === 1))) { f.o = o; f.el.style.opacity = o; } });
 
-  // world colour
-  const wk = [[S.top.k, NIGHT], [S.out.k, BLUE], ...projects.map(p => [S[p.id].k, p.w]), [S.how.t, BLUE], [S.how.t + S.how.h - vh, BLUE], [S.idea.k, NIGHT]];
-  let wa = wk[0][1], wb = wa, wt = 0; for (let i = 0; i < wk.length - 1; i++) if (y >= wk[i][0]) { wa = wk[i][1]; wb = wk[i + 1][1]; wt = y >= wk[i + 1][0] ? 1 : ss(.32, .68, (y - wk[i][0]) / (wk[i + 1][0] - wk[i][0])); }
-  const ideaK = ss(.6, 0, Math.max(0, (S.idea.t - y) / vh)), lit = ideaK * typed, tap = y < S.out.k ? open * (1 - hs) : 0;
-  const lift = Math.max(lit, cl(tap)); const cA = [0, 1, 2].map(i => lp(lp(srgb(wa[2])[i], srgb(wb[2])[i], wt), srgb(BLUE[2])[i], lift)), cB = [0, 1, 2].map(i => lp(lp(srgb(wa[3])[i], srgb(wb[3])[i], wt), srgb(BLUE[3])[i], lift));
-  const lum = cl((cB[0] + cB[1] + cB[2]) * .9 - .25), lA = cA.map(c => c ** 2.2), lB = cB.map(c => c ** 2.2);
-  env = { lo: lA.map(c => c * .7 + .012), hi: lB.map(c => c * .9 + .05 + .16 * lum), key: lp(.52, 1, lum) };
+  const flick = 1 - .14 * (rnd(Math.floor(t * 13)) > .93 ? 1 : 0) * (1 - burst), li = glowNow * flick * (1 + .015 * Math.sin(t * 9));
+  const bob = burst > .05 ? Math.sin(t * 1.2) * .035 : 0, bx = B.x, by = B.y + bob, bz = B.z, idea = ss(.6, 0, Math.max(0, (S.idea.t - y) / vh)), day = idea * typed;
+  L = { p: [bx, by + .2 * B.s, bz], i: li * 1.25 }; keyL = .9;
 
-  // camera, with a little parallax
-  const cam = M(0, 0, -CZ, -ey * .045, ex * .06), view = cam; VP = mul(PRJ, view); cur = null;
-  const flick = 1 - .22 * (rnd(Math.floor(t * 14)) > .9 ? 1 : 0) * (1 - burst), breathe = 1 + .04 * Math.sin(t * 2.2);
-  const shake = burst < .05 && Math.sin(t * 1.9) > .93 ? Math.sin(t * 55) * .035 : 0;
-  const bob = Math.sin(t * 1.7) * .05 * (burst > .05 ? 1 : .3), bx = B.x + shake, by = B.y + bob, bz = B.z;
-  L = { p: [bx, by + .2 * B.s, bz + .15], i: lp(3.1, 1.4, ss(0, .5, burst)) * flick * (1 - .75 * lum) + lit * 1.5 };
-
-  gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
+  const cam = M(0, 0, -CZ, -ey * .022, ex * .035), vp = mul(PRJ, cam), mirror = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * FLy, 0, 1]);
   const px = (x, yy, z) => { const d = CZ - z; return [(.5 + x * FL / d / 2 * vh / vw) * cv.width, (.5 + yy * FL / d / 2) * cv.height]; };
-  // rings sit behind whatever the section is about
-  let rx = bx, ry = by, rz = bz; projects.forEach(p => { const a = cl(1 - Math.abs(y - S[p.id].k) / vh * 1.6); if (a > 0) { rx = lp(rx, p.side * q, a); ry = lp(ry, wide ? 0 : 1.2, a); rz = lp(rz, 0, a); } });
-  const rp = px(rx, ry, rz); if (first) ring.splice(0, 2, ...rp); ring[0] += (rp[0] - ring[0]) * (first ? 1 : .12); ring[1] += (rp[1] - ring[1]) * (first ? 1 : .2);
-  let u = use(bg); gl.uniform3fv(u.A, cA); gl.uniform3fv(u.B, cB); gl.uniform2fv(u.C, ring); gl.uniform1f(u.S, Math.min(vh * 1.0, vw * 1.25) * dpr); gl.uniform1f(u.pu, .02 * Math.sin(t * 1.4)); gl.uniform1f(u.li, .3 * (1 - lum) * flick); go(quad);
+  gl.viewport(0, 0, cv.width, cv.height); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  const rp = px(bx, by + .2 * B.s, -1.5); VP = vp; cur = null; let u = use(bg);
+  gl.uniform2fv(u.C, rp); gl.uniform1f(u.S, Math.min(vh, vw * 1.5) * dpr); gl.uniform1f(u.F, px(0, FLy, -4)[1]); gl.uniform1f(u.li, li * lp(.62, .5, burst)); gl.uniform1f(u.ray, 1 - ss(0, .35, burst)); gl.uniform1f(u.rot, spin + ex * .28); gl.uniform1f(u.day, day); go(quad);
 
-  // giant word behind the box
-  if (wordTex && hs < 1.1) { u = use(word); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); const ww = wide ? Math.min(W3 * .62, 6.1) : W3 * .69; gl.uniformMatrix4fv(u.m, false, M(0, cy + (wide ? .15 : .45) + hs * H3 * .8, -2.5, 0, 0, 0, ww, ww * 900 / 1536, 1)); gl.uniform3fv(u.lp, [bx, by, 0]); gl.uniform3f(u.dark, lp(.13, .32, lift), lp(.17, .49, lift), lp(.42, 1, lift)); gl.uniform1f(u.li, 1.15 * flick * breathe); gl.uniform1f(u.al, 1 - ss(.35, .95, hs)); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wordTex); go(quad); gl.disable(gl.BLEND); }
-  gl.enable(gl.DEPTH_TEST);
-
-  // box
-  if (hs < 1.15 && burst < 1) {
-    const cr = mul(M(shake * 1.4, cy + hs * H3 * .55, 0, .06 - ey * .12, -.3 + ex * .28 + spin + Math.sin(t * .5) * .05, shake * .6, cs), M(0, 0, 0)), d = burst * 1.05;
-    for (const s of slats) { const k = s.i; const m = mul(cr, M(s.p[0] + s.d[0] * s.s * d * (1 - .25 * d), s.p[1] + s.d[1] * s.s * d * (1 - .25 * d) + 1.6 * d - 3 * d * d, s.p[2] + s.d[2] * s.s * d * (1 - .25 * d) + 3 * d * rnd(k + 9), s.r[0] + d * (rnd(k + 3) - .5) * 15, s.r[1] + d * (rnd(k + 5) - .5) * 13, s.r[2] + d * (rnd(k + 7) - .5) * 13, s.w, s.h, .07)); put(G.box, m, WOOD, .7, 0, 1, rnd(k + 20)); }
-  }
-
-  // projects
-  for (const p of projects) {
-    const raw = (y - S[p.id].k) / vh, a = Math.abs(raw); if (a < 2.2) (p.phones || p.web).forEach(tex); if (a > 1.25) continue;
-    const e = Math.sign(raw) * Math.max(0, a - .14) / .86, cx = p.side * q, cyy = wide ? 0 : 1.2, sc = wide ? Math.min(1.24, W3 / 8.2) : Math.min(.95, W3 / 4.1);
-    if (p.phones) p.phones.forEach((n, i) => { const f = i ? 1.3 : 1.05, m = M(cx + (i ? -.8 : .8) * sc * 1.02, cyy + (i ? -.16 : .12) * sc + e * H3 * f + Math.sin(t * 1.1 + i * 2) * .04, i ? -.35 : .15, -ey * .1 + e * .3, (i ? .26 : -.26) + ex * .22 - e * 1.5, (i ? .03 : -.03) + e * .15, sc); put(G.phone, m, BODY, .28); screen(m, 1.31, 2.922, .155, n, null, 0, now); });
-    else { const w = wide ? sc * 1.22 : sc * 1.2, m = M(cx, cyy + e * H3 * 1.1 + Math.sin(t * 1.1) * .04, 0, -ey * .1 + e * .35, -p.side * .22 + ex * .22 - e * 1.4, e * .1, w); put(G.web, m, BODY, .3); screen(m, 2.88, 2.3, .06, p.web[0], p.web[1], p.web[1] ? ss(.32, .1, a) * (.86 + .14 * Math.sin(t * 7)) : 0, now); }
-    PP.forEach(([x, yy, z, s], i) => { const [kind, cols] = p.props, col = lin(cols[i % cols.length]), d = (CZ - z) / CZ, f = 1.2 + i * .13, ps = s * (wide ? 1 : .62); if ((kind === 'tower' && i > 2) || (!wide && yy < 0)) return;
-      const X = x * W3 * d, Yy = (yy * H3 + (wide ? 0 : i % 2 ? .3 : 0)) * d + raw * H3 * f + Math.sin(t * .9 + i * 1.7) * .12, r1 = t * .25 + i * 1.3 + raw * 2;
-      if (kind === 'plus') { const m = M(X, Yy, z, .3 + r1 * .4, r1, .3, ps); put(G.plusA, m, col, .32); put(G.plusB, m, col, .32); }
-      else if (kind === 'pencil') put(G.pencil, M(X, Yy, z, .3, r1 * .6, .7 + i * .9 + raw, ps * 1.05), col, .4);
-      else if (kind === 'balloon') put(G.balloon, M(X, Yy + ps * .4, z, .12 * Math.sin(t + i), r1 * .3, .16 * Math.sin(t * .8 + i), ps), col, .14);
-      else put(G.tower, M(X, Yy - (i ? 0 : 1), z - 1, 0, r1 * .5, (i - 1) * .1, ps * (i ? .8 : 1.5)), WHITE, .5); });
-  }
-
-  // stairs
-  const hv = (y - S.how.t) / vh, hr = (y - S.how.t - S.how.h + vh) / vh; if (hv > -1.1 && hr < 1.1) { const off = hv < 0 ? hv * H3 * 1.05 : hr > 0 ? hr * H3 * 1.05 : 0; for (let i = 0; i < 4; i++) { const a = stp(i), on = i <= st; put(G.stair, M(a[0], a[1] + off, -.2, .16, -.28 + ex * .1, 0, sg * 1.02), on ? STAIR : PALE, .35); } }
-
-  // the bulb
-  if (y < S.how.t || hr > 0 || 1) {
-    const sq = cl(1 + Math.abs(B.vy) * .012, 1, 1.16), rr = first ? 0 : B.rz + Math.sin(t * 1.3) * .04, lookY = seen ? cl(ex - bx / W3 * 1.2, -1, 1) : Math.sin(t * .6) * .4, lookX = seen ? cl(ey - by / H3, -1, 1) : Math.sin(t * .43) * .25;
-    const m = M(bx, by, bz, -lookX * .16, B.ry + lookY * .3, rr, B.s / Math.sqrt(sq), B.s * sq, B.s / Math.sqrt(sq)), gw = lp(.95, .2, lum) * flick * breathe + lit * .5;
-    put(G.glass, m, GLASS, .1, 0, 2, 0, gw); put(G.screw, m, MET, .22, .85);
-    const bl = Math.min(1, Math.abs((t % 3.7) - .2) / .07, Math.abs((t % 5.3) - 2.9) / .07), wideE = 1 + .12 * lit;
-    for (const s of [-1, 1]) { const a = s * .36 + lookY * .2, yy = .3 + lookX * .09, r = .514, em = mul(m, M(Math.sin(a) * r, yy, Math.cos(a) * r, 0, a, 0, wideE)); put(G.eye, mul(em, M(0, 0, 0, 0, 0, 0, .082, .111 * Math.max(.08, bl), .037)), EYE, .12); if (bl > .4) put(G.eye, mul(em, M(.026, .045, .032, 0, 0, 0, .026)), [6, 6, 6], .5); }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); u = use(glow); gl.uniform4f(u.c, bx, by + .2 * B.s, bz - .3, B.s * (1.7 + lit * 1.2)); gl.uniform1f(u.a, (lp(.85, .2, lum) + lit * .25) * flick); go(quad); gl.depthMask(true); gl.disable(gl.BLEND);
-  }
+  const scene = () => {
+    solid(); gl.enable(gl.DEPTH_TEST);
+    // the name on the wall, readable only once the light is out of the box
+    if (wordTex && hs < 1.2) { u = use(word); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); const ww = wide ? Math.min(W3 * .43, 5.6) : W3 * .72; gl.uniformMatrix4fv(u.m, false, M(wide ? hx * 1.4 : 0, (wide ? 1.25 : 2.35), -2.6, 0, 0, 0, ww, ww * 900 / 1536, 1)); gl.uniform3fv(u.lp, [bx, by, 0]); gl.uniform1f(u.li, li * .85 * ss(.05, .6, burst) * (1 - ss(.75, 1.15, hs))); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, wordTex); go(quad); gl.depthMask(true); solid(); }
+    if (hs < 1.15 && burst < 1) {
+      const cr = M(hx, cy, 0, 0, -.32 + ex * .22 + spin + Math.sin(t * .4) * .03, 0, cs), d = burst * 1.05;
+      for (const s of slats) { const k = s.i, a = s.s * d * (1 - .25 * d) * .9; put(G.box, mul(cr, M(s.p[0] + s.d[0] * a, s.p[1] + s.d[1] * a + 1.9 * d - 2.4 * d * d, s.p[2] + s.d[2] * a + 3 * d * rnd(k + 9), s.r[0] + d * (rnd(k + 3) - .5) * 9, s.r[1] + d * (rnd(k + 5) - .5) * 8, s.r[2] + d * (rnd(k + 7) - .5) * 8, s.w, s.h, .07)), WOOD, .42, 0, 1, rnd(k + 20)); }
+    }
+    // the gallery: scrolling walks sideways past each piece
+    for (const p of projects) {
+      const raw = (y - S[p.id].k) / vh, a = Math.abs(raw); if (a < 2) (p.phones || p.web).forEach(tex); if (a > 1.3) continue;
+      const e = Math.sign(raw) * Math.max(0, a - .14) / .86, on = 1 - ss(.3, .85, a), cx = p.side * q + e * W3 * 1.05, sc = wide ? Math.min(1.2, W3 / 8.4) : Math.min(.95, W3 / 4.2);
+      if (p.phones) p.phones.forEach((n, i) => { const f = i ? 1.12 : .98, h = 1.525 * sc, m = M(p.side * q + e * W3 * 1.05 * f + (i ? -.82 : .82) * sc, FLy + h + .1 + (i ? 0 : .16) * sc, i ? -.55 : .25, 0, (i ? .3 : -.24) + ex * .1 + e * .9, 0, sc); put(G.phone, m, BODY, .26, .9); screen(m, 1.31, 2.922, .155, n, null, 0, on, now); });
+      else { const w = wide ? sc * 1.24 : sc * 1.2, m = M(cx, FLy + 1.21 * w + .14, 0, 0, -p.side * .2 + ex * .1 + e * .9, 0, w); put(G.web, m, BODY, .26, .9); screen(m, 2.88, 2.3, .06, p.web[0], p.web[1], p.web[1] ? ss(.34, .1, a) * (.92 + .08 * Math.sin(t * 5)) : 0, on, now); }
+    }
+    const hv = (y - S.how.t) / vh, hr = (y - S.how.t - S.how.h + vh) / vh; if (hv > -1.1 && hr < 1.1) { const off = (hv < 0 ? hv : hr > 0 ? hr : 0) * W3 * 1.05; for (let i = 0; i < 4; i++) { const a = stp(i), h = hgt(i); put(G.plinth, M(a[0] + off, FLy + h / 2, 0, 0, -.32 + ex * .06, 0, sg, h, sg), STONE, .2); } }
+    // the bulb: brass, stem, filament, then glass over them
+    const m = M(bx, by, bz, ref ? 0 : -ey * .06, .4 + ex * .35 + t * .06, B.rz, B.s);
+    put(G.screw, m, BRASS, .24, 1); put(G.post, m, BRASS, .3, 1);
+    u = use(std); gl.uniform1f(u.key, 1.6 + li * 7); put(G.cage, m, [1, .47, .12], 1, 0, 5); gl.uniform1f(u.key, keyL);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, ref ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); put(G.stem, m, ONE, .05, 0, 2); put(G.glass, m, ONE, .03, 0, 2);
+    if (!ref) { gl.blendFunc(gl.ONE, gl.ONE); u = use(glow); const c = [bx, by + .19 * B.s, bz + .1]; gl.uniform4f(u.c, ...c, B.s * 1.05); gl.uniform3f(u.a, li * .95, li * .52, li * .2); go(quad); gl.uniform4f(u.c, ...c, B.s * 3.4); gl.uniform3f(u.a, li * .24, li * .125, li * .05); go(quad); }
+    gl.depthMask(true); solid();
+  };
+  ref = 1; VP = mul(vp, mirror); cur = null; scene(); gl.clear(gl.DEPTH_BUFFER_BIT);
+  ref = 0; VP = vp; cur = null; scene();
   first = false;
 };
 
 /* ---------- loop: adapts resolution to the device, rests when nothing happens ---------- */
-let acc = 0, cnt = 0, prev = 0, tick = 0;
+const full = dpr, born = performance.now(); let gaps = [], prev = 0, tick = 0, raised = 0;
 const loop = now => {
   requestAnimationFrame(loop); if (document.hidden) { prev = 0; last = now; return; }
-  if (now - busy > 5000 && ++tick % 2) return; // idle: half the frames
+  if (now - busy > 5000 && ++tick % 2) { prev = 0; return; } // idle: half the frames
   frame(now);
-  if (prev && now - prev < 120 && now - busy < 5000) { acc += now - prev; if (++cnt === 45) { const a = acc / cnt; if (a > 23 && dpr > .75) { dpr = Math.max(.75, dpr * .82); measure(); } acc = cnt = 0; } } prev = now;
+  if (prev && now - born > 2000) gaps.push(now - prev); prev = now;
+  if (gaps.length === 60) { // judge by the typical frame, so one slow moment never blurs the page
+    const m = gaps.sort((p, q) => p - q)[30]; gaps = [];
+    if (m > 24 && dpr > .75) { dpr = Math.max(.75, dpr * .84); measure(); } else if (m < 17.5 && dpr < full && raised < 2) { raised++; dpr = Math.min(full, dpr / .84); measure(); }
+  }
 };
 try { measure(); last = performance.now(); frame(last); root.classList.add('live'); requestAnimationFrame(loop); } catch (e) { root.classList.add('flat'); console.error(e); }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); root.classList.remove('live'); root.classList.add('flat'); });
