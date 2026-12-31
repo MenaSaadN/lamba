@@ -189,11 +189,11 @@ const CZ = 12, FL = 1 / Math.tan(PI / 12), PRJ = new Float32Array(16);
 const measure = () => {
   vw = innerWidth; vh = cv.clientHeight || innerHeight; wide = vw / vh > 1; cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); W3 = H3 * vw / vh;
   PRJ.fill(0); PRJ[0] = FL * vh / vw; PRJ[5] = FL; PRJ[10] = -(40 + 1) / 39; PRJ[11] = -1; PRJ[14] = -80 / 39;
-  for (const i of ['top', 'out', 'p1', 'p2', 'gal', 'p3', 'p4', 'how', 'idea']) { const e = $(i), r = e.getBoundingClientRect(); S[i] = { t: r.top + scrollY, h: r.height }; S[i].k = S[i].t + (r.height - vh) / 2; }
+  for (const i of ['top', 'out', 'p1', 'p2', 'gal', 'p3', 'p4', 'road', 'r1', 'r2', 'r3', 'r4', 'r5', 'how', 'idea']) { const e = $(i), r = e.getBoundingClientRect(); S[i] = { t: r.top + scrollY, h: r.height }; S[i].k = S[i].t + (r.height - vh) / 2; }
 };
 addEventListener('resize', measure); new ResizeObserver(measure).observe(document.body);
 
-const fades = [['top', '#top .pin'], ['out', '#out .pin'], ...projects.map(p => [p.id, `#${p.id} .pin`]), ['gal', '#gal .pin'], ['how', '#how .pin']].map(([id, q]) => ({ id, el: document.querySelector(q), o: 1 }));
+const fades = [['top', '#top .pin'], ['out', '#out .pin'], ...projects.map(p => [p.id, `#${p.id} .pin`]), ['gal', '#gal .pin'], ...[1, 2, 3, 4, 5].map(i => ['r' + i, `#r${i} .in`]), ['how', '#how .pin']].map(([id, q]) => ({ id, el: document.querySelector(q), o: 1 }));
 
 /* ---------- input ---------- */
 let mx = 0, my = 0, ex = 0, ey = 0, drag = 0, spin = 0, spinV = 0, open = 0, wantOpen = false, seen = false, last = performance.now(), busy = last;
@@ -205,6 +205,16 @@ const toggle = () => { wantOpen = !wantOpen; $('open').textContent = wantOpen ? 
 $('open').addEventListener('click', toggle); $('top').addEventListener('click', e => { if (!e.target.closest('a,button') && moved < 6) toggle(); });
 addEventListener('scroll', () => busy = performance.now(), { passive: true });
 let typed = 0; const ty = () => { typed = cl($('d').value.trim().length / 45); busy = performance.now(); }; $('d').addEventListener('input', ty); ty();
+
+/* ---------- the road: one wire through every story, lit as far as the bulb has walked ---------- */
+let road = null, roadKey = '';
+const at = s => wide ? [-W3 * .25 + W3 * .125 * Math.cos(s * PI), .7 * Math.sin(s * PI)] : [-W3 * .415 + W3 * .03 * Math.cos(s * PI), 0];
+const lay = sp => {
+  const k = [W3, sp, wide].map(x => (+x).toFixed(2)).join(); if (k === roadKey) return; roadKey = k;
+  if (road) gl.deleteVertexArray(road.v);
+  const p = []; for (let i = 0; i <= 180; i++) { const s = -1.6 + i / 180 * 5.6, [x, z] = at(s); p.push([x, -s * sp * H3, z]); }
+  road = tube(p, wide ? .022 : .012, 6);
+};
 
 /* ---------- drawing ---------- */
 let VP, cur, L = { p: [0, 0, 0], i: 0 }, FLy = -2, ref = 0, keyL = 1;
@@ -227,16 +237,21 @@ const frame = now => {
   if (!drag) { spin += spinV; spinV *= Math.exp(-dt * 3.5); }
   FLy = wide ? -2.05 : lp(-.22, -2.05, ss(.8, .3, Math.abs(y - S.gal.k) / vh));
 
+  const sp = (S.r2.k - S.r1.k) / vh, rs = (y - S.r1.k) / vh / sp, rk = ss(S.road.t - vh * .6, S.road.t - vh * .05, y) * (1 - ss(S.how.t - vh * .75, S.how.t - vh * .1, y));
+  if (rk > 0) { lay(sp); FLy = lp(FLy, -9, rk * rk); }
+
   // where the bulb wants to be in every section
   const q = wide ? W3 * .235 : 0, hx = wide ? -W3 * .15 : 0, cs = wide ? 1.42 : Math.min(1.02, W3 / 3.4), cy = FLy + 1.09 * cs;
   const P = [[S.top.k, pose(hx, cy - .1 * cs, .05, cs * .92, 1)], [S.out.k, pose(-q, wide ? -.15 : FLy + 1.35, 1.2, wide ? 1.7 : 1.12, 1.25)]];
   projects.forEach(p => { const s = wide ? .62 : .42; P.push([S[p.id].k, pose(p.side * q - p.side * (wide ? 2.05 : W3 * .33), FLy + .9 * s, 1.5, s, .85)]); if (p.id === 'p2') P.push([S.gal.k, wide ? pose(-W3 * .17, 2.3, .3, .4, 1.05) : pose(-W3 * .3, 1.98, .3, .34, 1)]); });
+  const way = s => { const [x, z] = at(s); return pose(x, 0, z, wide ? lp(.62, .95, ss(3.5, 4, s)) : .3, lp(1, 1.25, ss(3.5, 4, s))); }; P.push([S.r1.k - vh * .35, way(-.3)], [S.r5.k, way(4)]);
   const hp = cl((y - S.how.t) / Math.max(1, S.how.h - vh)), hk = Math.min(3, Math.floor(hp * 4)), hf = ss(.55, 1, hp * 4 - hk), sg = wide ? Math.min(1, W3 / 12.6) : .52, sx = -q;
   const hgt = i => (.42 + i * .62) * sg, stp = i => [sx + (1.86 - i * 1.24) * sg, FLy + hgt(i)];
   const s0 = stp(hk), s1 = stp(Math.min(3, hk + 1)), kk = hk < 3 ? hf : 0, bs = .74 * sg, stand = pose(lp(s0[0], s1[0], kk), lp(s0[1], s1[1], kk) + .86 * bs + Math.sin(kk * PI) * .55 * sg, 0, bs, 1);
   P.push([S.how.t + 1, stand], [S.how.t + S.how.h - vh, stand], [wide ? S.idea.k : S.idea.t, pose(wide ? -q : 0, wide ? -.1 : H3 / 2 - 1.5 + Math.max(0, y - S.idea.t) / vh * H3, .6, wide ? 1.9 : .8, .22 + 1.5 * typed)]);
   const st = Math.min(3, hk + (hf > .5 ? 1 : 0)); if (st !== stepOn) { stepOn = st; document.querySelectorAll('#how li').forEach((l, i) => l.classList.toggle('on', i === st)); }
   let T = P[0][1]; for (let i = 0; i < P.length - 1; i++) if (y >= P[i][0]) T = y >= P[i + 1][0] ? P[i + 1][1] : mix(P[i][1], P[i + 1][1], ss(.2, .82, (y - P[i][0]) / (P[i + 1][0] - P[i][0])));
+  if (rs > -.32 && rs < 4) T = way(rs);
   if (y < S.out.k && open > 0) { const j = ss(0, 1, open) * (1 - ss(.05, .7, hs)); T = { ...T, y: T.y + j * (wide ? .75 : .55), z: T.z + j * 1.6, li: T.li + .35 * j }; }
   const rate = first || burst < .03 ? 1 : 1 - Math.exp(-dt * 8), ox = B.x; for (const k of ['x', 'y', 'z', 's']) B[k] += (T[k] - B[k]) * rate;
   glowNow += (T.li - glowNow) * (1 - Math.exp(-dt * 5)); B.vx += ((dt ? (B.x - ox) / dt : 0) - B.vx) * .12; B.rz += (cl(-B.vx * .035, -.32, .32) - B.rz) * .1;
@@ -269,6 +284,17 @@ const frame = now => {
       else { const w = wide ? sc * 1.24 : sc * 1.2, m = M(cx, FLy + 1.21 * w + .14, 0, 0, -p.side * .2 + ex * .1 + e * .9, 0, w); put(G.web, m, BODY, .26, .9); screen(m, 2.88, 2.3, .06, p.web[0], p.web[1], p.web[1] ? ss(.34, .1, a) * (.92 + .08 * Math.sin(t * 5)) : 0, on, now); }
     }
     const hv = (y - S.how.t) / vh, hr = (y - S.how.t - S.how.h + vh) / vh; if (hv > -1.1 && hr < 1.1) { const off = (hv < 0 ? hv : hr > 0 ? hr : 0) * W3 * 1.05; for (let i = 0; i < 4; i++) { const a = stp(i), h = hgt(i); put(G.plinth, M(a[0] + off, FLy + h / 2, 0, 0, -.32 + ex * .06, 0, sg, h, sg), STONE, .2); } }
+    if (rk > 0 && road && !ref) {
+      const dy = rs * sp * H3, m = M(0, dy, 0, 0, 0, 0, 1), n = Math.round(cl((rs + 1.6) / 5.6) * 180) * 36, lit = [1, .52, .16];
+      if (wide) projects.forEach((p, k) => {
+        const yy = dy - k * sp * H3; if (Math.abs(yy) > 5.4) return; (p.phones || p.web).slice(0, 1).forEach(tex);
+        const c = Math.cos(k * PI), x = -W3 * .25 - W3 * .125 * c, on = lp(.06, 1, ss(-.55, -.12, rs - k)), ry = c * .3 + ex * .1, rx = -yy * .035;
+        if (p.phones) { const d = M(x, yy, -.5, rx, ry, 0, .98); put(G.phone, d, BODY, .26, .9); screen(d, 1.31, 2.922, .155, p.phones[0], null, 0, on, now); }
+        else { const d = M(x + c * .1, yy, -.6, rx, ry, 0, .86); put(G.web, d, BODY, .26, .9); screen(d, 2.88, 2.3, .06, p.web[0], null, 0, on, now); }
+      });
+      const wire = (a, b, col, kind, key) => { if (b <= a) return; const u = use(std); gl.uniformMatrix4fv(u.m, false, m); gl.uniform3fv(u.col, col); gl.uniform1f(u.rough, .35); gl.uniform1f(u.metal, 1); gl.uniform1f(u.kind, kind); gl.uniform1f(u.key, key); gl.vertexAttrib3f(2, 1, 1, 1); gl.bindVertexArray(road.v); gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_SHORT, a * 2); gl.uniform1f(u.key, keyL); };
+      wire(0, n, lit, 5, 1.5 * li * rk * rk); wire(n, road.n, BRASS.map(c => c * rk), 0, .9 * rk);
+    }
     // the bulb: brass, stem, filament, then glass over them
     const m = M(bx, by, bz, ref ? 0 : -ey * .06, .4 + ex * .35 + t * .06, B.rz, B.s);
     put(G.screw, m, BRASS, .24, 1); put(G.post, m, BRASS, .3, 1);
@@ -277,7 +303,7 @@ const frame = now => {
     if (!ref) { gl.blendFunc(gl.ONE, gl.ONE); u = use(glow); const c = [bx, by + .19 * B.s, bz + .1]; gl.uniform4f(u.c, ...c, B.s * 1.05); gl.uniform3f(u.a, li * .95, li * .52, li * .2); go(quad); gl.uniform4f(u.c, ...c, B.s * 3.4); gl.uniform3f(u.a, li * .24, li * .125, li * .05); go(quad); }
     gl.depthMask(true); solid();
   };
-  ref = wide ? 1 : .45; VP = mul(vp, mirror); cur = null; scene(); gl.clear(gl.DEPTH_BUFFER_BIT);
+  if (FLy > -6) { ref = wide ? 1 : .45; VP = mul(vp, mirror); cur = null; scene(); gl.clear(gl.DEPTH_BUFFER_BIT); }
   ref = 0; VP = vp; cur = null; scene();
   first = false;
 };
